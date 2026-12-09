@@ -1,4 +1,3 @@
-
 import streamlit as st
 import pandas as pd
 import plotly.express as px
@@ -17,7 +16,6 @@ with st.spinner("Fetching saved predictions..."):
     result = api_get("/predictions/")
 
 if result is None:
-
     st.error(
         "Could not retrieve prediction history. "
         "Check that FastAPI and MongoDB are running."
@@ -25,13 +23,11 @@ if result is None:
     st.stop()
 
 predictions = result.get("predictions", [])
-
 total = result.get("total_predictions", len(predictions))
 
 st.markdown("### Prediction Summary")
 
 if predictions:
-
     history = pd.DataFrame(predictions)
 
     high = (
@@ -109,6 +105,65 @@ if predictions:
         height=400
     )
 
+    st.markdown("---")
+    st.markdown("### View Individual Prediction Explanation")
+
+    if not filtered.empty:
+        selected_index = st.selectbox(
+            "Select a customer ID",
+            filtered.index,
+            format_func=lambda index: (
+                f"Customer {filtered.loc[index].get('CustomerID', 'Unknown')} "
+                f"— {filtered.loc[index].get('risk_level', 'Unknown')} Risk"
+            )
+        )
+
+        selected_customer = history.loc[selected_index]
+
+        st.markdown("#### Contributing Factors")
+
+        factors = selected_customer.get(
+            "contributing_factors",
+            []
+        )
+
+        if isinstance(factors, list) and factors:
+            st.dataframe(
+                pd.DataFrame(factors),
+                use_container_width=True,
+                hide_index=True
+            )
+        else:
+            st.info("No contributing factors saved for this prediction.")
+
+        st.markdown("#### Retention Recommendations")
+
+        recommendations = selected_customer.get(
+            "recommendations",
+            []
+        )
+
+        if isinstance(recommendations, list) and recommendations:
+            for item in recommendations:
+                st.markdown(
+                    f"**{item.get('title', 'Retention Action')}**"
+                )
+                st.write(
+                    f"Factor: {item.get('factor', '')}"
+                )
+                st.write(
+                    f"Reason: {item.get('reason', '')}"
+                )
+                st.write(
+                    f"Action: {item.get('action', '')}"
+                )
+                st.markdown("---")
+        else:
+            st.info(
+                "No individual retention recommendations were saved "
+                "for this prediction."
+            )
+
     st.download_button(
         "Download Prediction Records",
         data=filtered.to_csv(index=False).encode("utf-8"),
@@ -119,7 +174,6 @@ if predictions:
     st.markdown("---")
 
     if "risk_level" in history.columns:
-
         st.markdown("### Risk Distribution")
 
         risk_counts = (
@@ -149,7 +203,6 @@ if predictions:
         st.plotly_chart(fig, use_container_width=True)
 
 else:
-
     st.metric("Total Predictions", 0)
 
     st.info(

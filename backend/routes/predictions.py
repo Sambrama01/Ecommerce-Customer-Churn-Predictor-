@@ -2,7 +2,6 @@
 from fastapi import APIRouter, HTTPException, Body
 from datetime import datetime, timezone
 from pathlib import Path
-
 import joblib
 import pandas as pd
 
@@ -11,35 +10,30 @@ from backend.database import (
     predictions_collection
 )
 
+from backend.services.recommendation_service import (
+    generate_customer_recommendations
+)
+
+
 router = APIRouter(
     prefix="/predictions",
     tags=["Churn Predictions"]
 )
-
-# --------------------------------------------------
-# LOAD TRAINED MODEL
-# --------------------------------------------------
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 MODEL_PATH = ROOT_DIR / "models" / "best_model.pkl"
 
 if not MODEL_PATH.exists():
     raise FileNotFoundError(
-        f"Trained model not found: {MODEL_PATH}. "
-        "Run algorithms/train_all_models.py first."
+        f"Trained model not found: {MODEL_PATH}"
     )
 
 model = joblib.load(MODEL_PATH)
 
-# Get the exact feature columns used during training
 FEATURE_COLUMNS = list(model.feature_names_in_)
 
 print("Random Forest model loaded for prediction API.")
 
-
-# --------------------------------------------------
-# PREDICT CUSTOMER CHURN
-# --------------------------------------------------
 
 @router.post("/")
 def predict_churn(customer_data: dict = Body(...)):
@@ -48,40 +42,34 @@ def predict_churn(customer_data: dict = Body(...)):
         if not customer_data:
             raise HTTPException(
                 status_code=400,
-                detail="Customer details cannot be empty."
+                detail="Customer data is empty."
             )
 
-        # Check that all model input features are provided
         missing_features = [
             feature
             for feature in FEATURE_COLUMNS
             if feature not in customer_data
-            or customer_data[feature] is None
         ]
 
         if missing_features:
             raise HTTPException(
                 status_code=400,
                 detail={
-                    "message": "Some required customer details are missing.",
+                    "message": "Missing required customer features.",
                     "missing_features": missing_features
                 }
             )
 
-        # Prepare input in the exact training column order
-        input_data = pd.DataFrame(
-            [{
+        input_data = pd.DataFrame([
+            {
                 feature: customer_data[feature]
                 for feature in FEATURE_COLUMNS
-            }]
-        )
+            }
+        ])
 
-        # Generate prediction
         prediction = int(model.predict(input_data)[0])
 
         probabilities = model.predict_proba(input_data)[0]
-
-        # Find the probability corresponding to churn = 1
         class_labels = list(model.classes_)
         churn_index = class_labels.index(1)
 
@@ -90,10 +78,10 @@ def predict_churn(customer_data: dict = Body(...)):
         )
 
         churn_percentage = round(
-            churn_probability * 100, 2
+            churn_probability * 100,
+            2
         )
 
-        # Determine risk category
         if churn_probability >= 0.70:
             risk_level = "High"
         elif churn_probability >= 0.40:
@@ -107,12 +95,19 @@ def predict_churn(customer_data: dict = Body(...)):
             else "Not Likely to Churn"
         )
 
+        # Generate individual explanations and actions.
+        # Low-risk customers receive empty lists.
+        contributing_factors, recommendations = (
+            generate_customer_recommendations(
+                model=model,
+                customer_data=customer_data,
+                risk_level=risk_level
+            )
+        )
+
         current_time = datetime.now(timezone.utc)
 
-        # --------------------------------------------------
-        # SAVE CUSTOMER IN MONGODB
-        # --------------------------------------------------
-
+        # Save customer information.
         customer_document = dict(customer_data)
         customer_document["created_at"] = current_time
 
@@ -120,12 +115,11 @@ def predict_churn(customer_data: dict = Body(...)):
             customer_document
         )
 
-        customer_mongo_id = str(customer_result.inserted_id)
+        customer_mongo_id = str(
+            customer_result.inserted_id
+        )
 
-        # --------------------------------------------------
-        # SAVE PREDICTION IN MONGODB
-        # --------------------------------------------------
-
+        # Save prediction, SHAP factors, and recommendations.
         prediction_document = {
             "customer_mongo_id": customer_mongo_id,
             "CustomerID": customer_data.get("CustomerID"),
@@ -135,16 +129,14 @@ def predict_churn(customer_data: dict = Body(...)):
             "churn_percentage": churn_percentage,
             "risk_level": risk_level,
             "model_used": "Random Forest",
+            "contributing_factors": contributing_factors,
+            "recommendations": recommendations,
             "created_at": current_time
         }
 
         prediction_result = predictions_collection.insert_one(
             prediction_document
         )
-
-        # --------------------------------------------------
-        # RETURN RESULT
-        # --------------------------------------------------
 
         return {
             "status": "success",
@@ -156,7 +148,9 @@ def predict_churn(customer_data: dict = Body(...)):
             "churn_status": churn_status,
             "churn_probability": churn_probability,
             "churn_percentage": churn_percentage,
-            "risk_level": risk_level
+            "risk_level": risk_level,
+            "contributing_factors": contributing_factors,
+            "recommendations": recommendations
         }
 
     except HTTPException:
@@ -169,17 +163,14 @@ def predict_churn(customer_data: dict = Body(...)):
         )
 
 
-# --------------------------------------------------
-# GET ALL SAVED PREDICTIONS
-# --------------------------------------------------
-
 @router.get("/")
 def get_predictions():
 
     try:
         predictions = list(
             predictions_collection.find().sort(
-                "created_at", -1
+                "created_at",
+                -1
             )
         )
 

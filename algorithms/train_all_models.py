@@ -38,9 +38,8 @@ MODEL_DIR.mkdir(parents=True, exist_ok=True)
 RESULT_DIR.mkdir(parents=True, exist_ok=True)
 
 possible_files = [
-    DATA_DIR / "cleaned_churn_data.csv",
     DATA_DIR / "cleaned_ecommerce_data.csv",
-    DATA_DIR / "ecommerce_churn.csv"
+    DATA_DIR / "E_Commerce_Dataset.xlsx"
 ]
 
 DATA_FILE = next(

@@ -1,6 +1,6 @@
 
 import streamlit as st
-
+import pandas as pd
 from components import page_header, api_post, load_dataset
 
 df = load_dataset()
@@ -38,7 +38,7 @@ with st.form("churn_prediction_form"):
         customer_id = st.number_input(
             "Customer ID",
             min_value=1,
-            value=99999,
+            value=100000,
             step=1
         )
 
@@ -218,9 +218,67 @@ if submitted:
 
         st.caption(f"Prediction ID: {result.get('prediction_id', 'Not provided')}")
 
-    elif result:
-        st.error(
-            f"Prediction failed: {result.get('error', result.get('detail', 'Unknown error'))}"
-        )
-    else:
-        st.error("Cannot connect to FastAPI. Start your backend and try again.")
+    
+        st.markdown("---")
+        st.markdown("### Customer-Specific SHAP Explanation")
+
+        factors = result.get("contributing_factors", [])
+
+        if factors:
+            factor_df = pd.DataFrame(factors)
+
+            st.write(
+                "The following features contributed positively "
+                "to this customer's churn prediction."
+            )
+
+            st.dataframe(
+                factor_df,
+                use_container_width=True,
+                hide_index=True
+            )
+        else:
+            st.info(
+                "No positive SHAP contributions were returned."
+            )
+
+        st.markdown("### Personalised Retention Recommendations")
+
+        recommendations = result.get("recommendations", [])
+
+        if risk == "Low":
+            st.success(
+                "This customer is classified as Low Risk. "
+                "No individual retention recommendations are required."
+            )
+
+        elif recommendations:
+
+            for item in recommendations:
+
+                st.markdown(
+                    f"#### {item.get('title', 'Retention Action')}"
+                )
+
+                st.write(
+                    f"**Relevant factor:** {item.get('factor', '')}"
+                )
+
+                st.write(
+                    f"**Reason:** {item.get('reason', '')}"
+                )
+
+                if risk == "High":
+                    st.error(
+                        f"**Priority action:** {item.get('action', '')}"
+                    )
+                else:
+                    st.info(
+                        f"**Preventive action:** {item.get('action', '')}"
+                    )
+
+        else:
+            st.info(
+                "No specific action matched the customer's SHAP "
+                "contributions. Review the factors above."
+            )
