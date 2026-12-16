@@ -47,6 +47,7 @@ def apply_theme():
         --churn-border: #E1E9F2;
         --churn-surface: #FFFFFF;
         --churn-shadow: 0 8px 24px rgba(23, 43, 77, 0.07);
+        color-scheme: only light;
     }
 
     html {
@@ -254,31 +255,54 @@ def apply_theme():
     }
 
     /* Inputs */
-    input, textarea, [data-baseweb="select"] > div {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    textarea,
+    select,
+    [data-baseweb="input"] > div,
+    [data-baseweb="textarea"] > div,
+    [data-baseweb="select"] > div,
+    [data-testid="stChatInput"] {
+        color-scheme: only light !important;
+        background-color: #FFFFFF !important;
+        color: #000000 !important;
+        border-color: #CBD5E1;
         border-radius: 9px !important;
     }
 
-    input:focus, textarea:focus {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    textarea,
+    select {
+        -webkit-text-fill-color: #000000 !important;
+    }
+
+    html body [data-testid="stChatInput"] textarea {
+        color-scheme: only light !important;
+        background-color: #FFFFFF !important;
+        color: #000000 !important;
+        -webkit-text-fill-color: #000000 !important;
+    }
+
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"])::placeholder,
+    textarea::placeholder,
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"])::-webkit-input-placeholder,
+    textarea::-webkit-input-placeholder,
+    html body [data-testid="stChatInput"] textarea::placeholder,
+    html body [data-testid="stChatInput"] textarea::-webkit-input-placeholder {
+        color: #596579 !important;
+        -webkit-text-fill-color: #596579 !important;
+        opacity: 1 !important;
+    }
+
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus,
+    textarea:focus,
+    select:focus,
+    [data-baseweb="input"]:focus-within > div,
+    [data-baseweb="textarea"]:focus-within > div,
+    [data-baseweb="select"]:focus-within > div,
+    [data-testid="stChatInput"]:focus-within {
         border-color: var(--churn-teal) !important;
-        box-shadow: 0 0 0 2px rgba(8, 127, 140, 0.14) !important;
-    }
-
-    [data-testid="stTextInput"] input,
-    [data-testid="stNumberInput"] input,
-    [data-testid="stTextArea"] textarea {
-        color: var(--churn-ink);
-    }
-
-    [data-testid="stSelectbox"] [role="combobox"],
-    [data-testid="stMultiSelect"] [role="combobox"] {
-        border-color: #D6E0EB;
-        transition: border-color 150ms ease, box-shadow 150ms ease;
-    }
-
-    [data-testid="stSelectbox"] [role="combobox"]:focus-within,
-    [data-testid="stMultiSelect"] [role="combobox"]:focus-within {
-        border-color: var(--churn-teal);
-        box-shadow: 0 0 0 2px rgba(8, 127, 140, 0.12);
+        box-shadow: 0 0 0 3px rgba(8, 127, 140, 0.18) !important;
+        outline: none;
     }
 
     /* Containers */
