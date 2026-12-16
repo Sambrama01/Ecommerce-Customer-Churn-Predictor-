@@ -27,3 +27,9 @@ Thumbs.db
 # Generated model files (include only if you decide to track them)
 # models/*.pkl
 # models/*.joblib
+
+
+__pycache__/
+*.pyc
+venv/
+.venv/
