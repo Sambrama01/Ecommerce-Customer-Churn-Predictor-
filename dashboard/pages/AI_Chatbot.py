@@ -1,4 +1,3 @@
-
 import streamlit as st
 import requests
 
@@ -9,10 +8,10 @@ st.set_page_config(
 )
 
 # Match the existing dashboard theme
-from components import apply_theme
+from components import apply_theme, API_URL
 apply_theme()
 
-API_URL = "http://127.0.0.1:8000/chatbot/chat"
+
 
 st.title("💬 AI Chatbot")
 st.caption(
@@ -51,12 +50,12 @@ if not st.session_state.chat_messages:
 
             I can help you with:
 
-            - Understanding customer churn
-            - Machine learning algorithms
-            - Model performance and evaluation metrics
-            - SHAP explanations
-            - Churn risk predictions
-            - Customer retention recommendations
+- Understanding customer churn
+- Machine learning algorithms
+- Model performance and evaluation metrics
+- SHAP explanations
+- Churn risk predictions
+- Customer retention recommendations
 
             What would you like to know today?
             """
@@ -105,7 +104,7 @@ if user_input:
 
             try:
                 response = requests.post(
-                    API_URL,
+                    f"{API_URL}/chatbot/chat",
                     json={
                         "message": user_input,
                         "history": history

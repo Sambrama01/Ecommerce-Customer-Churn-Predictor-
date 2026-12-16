@@ -1,4 +1,5 @@
 
+import os
 import streamlit as st
 import pandas as pd
 import requests
@@ -16,7 +17,10 @@ DATA_DIR = ROOT_DIR / "data"
 RESULTS_DIR = ROOT_DIR / "results"
 PLOTS_DIR = RESULTS_DIR / "plots"
 
-API_URL = "http://127.0.0.1:8000"
+API_URL = os.getenv(
+    "API_URL",
+    "http://127.0.0.1:8000"
+).rstrip("/")
 
 DATA_FILES = [
     DATA_DIR / "cleaned_churn_data.csv",
