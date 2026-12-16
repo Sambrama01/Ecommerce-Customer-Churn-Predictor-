@@ -1,16 +1,15 @@
 
-import time
-from google.genai import errors
 import os
 from pathlib import Path
 
 from dotenv import load_dotenv
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from google import genai
-from google.genai import types
+from google.genai import errors, types
 
 
+# Load environment variables
 ENV_PATH = Path(__file__).resolve().parents[2] / ".env"
 load_dotenv(ENV_PATH)
 
@@ -20,12 +19,14 @@ router = APIRouter(
 )
 
 API_KEY = os.getenv("GEMINI_API_KEY")
+
 MODEL_NAME = os.getenv(
     "GEMINI_MODEL",
-    "gemini-3.5-flash-lite"
+    "gemini-3.8-flash"
 )
 
 client = genai.Client(api_key=API_KEY) if API_KEY else None
+
 
 SYSTEM_INSTRUCTION = """
 You are ChurnIQ Assistant, the AI assistant for an
@@ -51,7 +52,7 @@ PROJECT INFORMATION:
 - Backend: FastAPI with Uvicorn.
 - Database: MongoDB.
 - Machine learning: Multiple classification algorithms.
-- Best-performing model in the project: Random Forest.
+- Best-performing model: Random Forest.
 - Random Forest accuracy: 0.9840.
 - Random Forest F1-score: 0.9529.
 - Random Forest ROC-AUC: 0.9990.
@@ -76,15 +77,17 @@ BEHAVIOUR:
   the E-Commerce Customer Churn Predictor project.
 """
 
+
 class ChatMessage(BaseModel):
     role: str
     content: str
 
+
 class ChatRequest(BaseModel):
     message: str
-    history: list[ChatMessage] = []
+    history: list[ChatMessage] = Field(default_factory=list)
 
-@router.get("/health")
+
 @router.post("/chat")
 def chat_with_gemini(request: ChatRequest):
 
@@ -100,52 +103,35 @@ def chat_with_gemini(request: ChatRequest):
             detail="Message cannot be empty."
         )
 
+    contents = []
+
+    for item in request.history[-12:]:
+
+        if item.role not in ["user", "model"]:
+            continue
+
+        if item.content.strip():
+            contents.append({
+                "role": item.role,
+                "parts": [{"text": item.content}]
+            })
+
+    contents.append({
+        "role": "user",
+        "parts": [{"text": request.message}]
+    })
+
     try:
-        contents = []
 
-        for item in request.history[-12:]:
-            if item.role not in ["user", "model"]:
-                continue
-
-            if item.content.strip():
-                contents.append({
-                    "role": item.role,
-                    "parts": [{"text": item.content}]
-                })
-
-        contents.append({
-            "role": "user",
-            "parts": [{"text": request.message}]
-        })
-
-        response = None
-
-        for attempt in range(3):
-            try:
-                response = client.models.generate_content(
-                    model=MODEL_NAME,
-                    contents=contents,
-                    config=types.GenerateContentConfig(
-                        system_instruction=SYSTEM_INSTRUCTION,
-                        temperature=0.7,
-                        max_output_tokens=800
-                    )
-                )
-                break
-
-            except errors.ServerError as e:
-                if e.code == 503 and attempt < 2:
-                    wait_time = 2 ** (attempt + 1)
-                    print(f"Gemini retrying in {wait_time} seconds...")
-                    time.sleep(wait_time)
-                else:
-                    raise
-
-        if response is None:
-            raise HTTPException(
-                status_code=503,
-                detail="Gemini is temporarily unavailable. Please try again."
+        response = client.models.generate_content(
+            model=MODEL_NAME,
+            contents=contents,
+            config=types.GenerateContentConfig(
+                system_instruction=SYSTEM_INSTRUCTION,
+                temperature=0.7,
+                max_output_tokens=800
             )
+        )
 
         answer = response.text
 
@@ -163,7 +149,17 @@ def chat_with_gemini(request: ChatRequest):
     except HTTPException:
         raise
 
+    except errors.ServerError as e:
+
+        print("GEMINI SERVER ERROR:", repr(e))
+
+        raise HTTPException(
+            status_code=503,
+            detail="Gemini is temporarily unavailable. Please try again shortly."
+        )
+
     except Exception as e:
+
         print("GEMINI ERROR:", repr(e))
 
         raise HTTPException(
