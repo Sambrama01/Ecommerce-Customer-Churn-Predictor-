@@ -1,4 +1,4 @@
-
+from backend.routes.chatbot import router as chatbot_router
 from fastapi import FastAPI
 
 from backend.database import check_connection
@@ -44,3 +44,4 @@ def health_check():
 # Register API routes
 app.include_router(customers_router)
 app.include_router(predictions_router)
+app.include_router(chatbot_router)

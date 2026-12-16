@@ -66,7 +66,11 @@ history = st.Page(
     title="Prediction History",
     icon="📋"
 )
-
+ai_chatbot = st.Page(
+    "pages/AI_Chatbot.py",
+    title="AI Chatbot",
+    icon="💬"
+)
 navigation = st.navigation({
     "DASHBOARD": [
         overview,
@@ -82,6 +86,26 @@ navigation = st.navigation({
     "CUSTOMER SUCCESS": [
         retention,
         history
+    ]
+})
+navigation = st.navigation({
+    "DASHBOARD": [
+        overview,
+        customer_analytics,
+        churn_analysis
+    ],
+    "MACHINE LEARNING": [
+        model_comparison,
+        model_evaluation,
+        churn_prediction,
+        ai_insights
+    ],
+    "CUSTOMER SUCCESS": [
+        retention,
+        history
+    ],
+    "AI ASSISTANT": [
+        ai_chatbot
     ]
 })
 
