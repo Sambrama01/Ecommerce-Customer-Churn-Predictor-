@@ -34,7 +34,7 @@ client = (
     genai.Client(
         api_key=API_KEY,
         http_options=types.HttpOptions(
-            timeout=2500,
+            timeout=10000,
             retry_options=types.HttpRetryOptions(
                 attempts=1
             )
